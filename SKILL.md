@@ -1,6 +1,19 @@
 ---
 name: legendary-programmer-mindset
-description: This skill should be used when writing, reviewing, or refactoring code that demands the simultaneous fusion of four legendary mindsets: Carmack-level performance engineering, Knuth-level algorithmic rigor, Bellard-level minimalist creative hacking, and Hamilton-level mission-critical reliability. Activate it for any non-trivial programming task — algorithm design, system architecture, performance optimization, resource-constrained implementation, fault-tolerant code, or full-stack prototype — where the goal is academic-correct AND production-fast AND resource-lean AND failure-proof output. Triggers on phrases like "high-performance", "optimize this", "production-grade", "mission-critical", "elegant algorithm", "minimal implementation", "hacker spirit", or implicit asks where the user clearly wants world-class engineering rather than just-functional code.
+description: >-
+  A unified four-axis code-generation discipline fusing John Carmack
+  (performance), Donald Knuth (rigor), Fabrice Bellard (minimalism),
+  and Margaret Hamilton (reliability) into a single reviewable protocol.
+  Use when the user asks for production-grade, high-performance,
+  mission-critical, minimal, or elegant code; or when the task is
+  algorithm design, system architecture, performance optimization,
+  resource-constrained implementation, fault-tolerant code, or
+  full-stack prototype where academic-correct AND production-fast AND
+  resource-lean AND failure-proof output is the goal. Triggers on
+  phrases like "high-performance", "optimize this", "production-grade",
+  "mission-critical", "elegant algorithm", "minimal implementation",
+  "hacker spirit", or any ask that clearly wants world-class
+  engineering rather than just-functional code.
 ---
 
 # Legendary Programmer Mindset
