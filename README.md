@@ -16,6 +16,7 @@ The four masters are **not four competing disciplines** — they are **one mind 
 
 - [Why this exists](#why-this-exists)
 - [The four axes](#the-four-axes)
+- [Installation & setup](#installation--setup) ← **new: configure this skill in your tooling**
 - [The order of operations](#the-order-of-operations-the-synthesis)
 - [The one-sentence anchors](#the-one-sentence-anchors)
 - [Pick the dominant axis](#pick-the-dominant-axis)
@@ -144,6 +145,118 @@ legendary-programmer-mindset-skill/
         ├── minimal-server.py             ← Bellard-dominant skeleton
         └── robust-pipeline.py            ← Hamilton-dominant skeleton
 ```
+
+---
+
+## Installation & setup
+
+This repo is a **skill** in the Agent Skills / SKILL.md format. The spine file is `SKILL.md`; everything else is reference. There are three reasonable ways to use it, ordered from lightest to heaviest.
+
+### Option A — Read it once, internalize the four-sentence anchor
+
+If you just want the discipline and don't need the AI to recite it, this is the fastest path.
+
+1. Open [`SKILL.md`](SKILL.md). Read the "Four Anchors" and "Order of Operations" sections.
+2. Bookmark [`references/anti-patterns.md`](references/anti-patterns.md) — open it whenever a PR feels off.
+3. Tape the [one-sentence anchors](#the-one-sentence-anchors) to the monitor.
+
+You now have the discipline. No tool, no config, no token cost. The full README is a 15-minute read; the spine is a 5-minute read.
+
+### Option B — Drop it into your project's `CLAUDE.md` or `AGENTS.md`
+
+If your project uses Claude Code, Codex, Cursor, Codebuddy, or any assistant that reads a project-level instruction file, embed the spine directly. This is the highest-leverage configuration for **a single project** — every code-generation prompt in that project will see the discipline.
+
+1. Copy [`SKILL.md`](SKILL.md) into the project root as `LEGENDARY_MINDSET.md` (or any name you like).
+2. Append a one-line reference to it at the top of the project's `CLAUDE.md` (or `AGENTS.md`):
+
+   ```markdown
+   ## Engineering discipline
+   Before writing any non-trivial code in this project, follow the four-axis protocol
+   in `LEGENDARY_MINDSET.md`. State the dominant axis, name the invariant, profile
+   the hot path, then delete what you don't need.
+   ```
+
+3. Commit. Every assistant that opens the project will see it.
+
+**Trade-off**: this injects ~180 lines of philosophy into every session, every time. Worth it on projects where code quality is the point; overkill on a 200-line throwaway.
+
+### Option C — Install it as a user-level skill
+
+If you want the discipline **available across all your projects** but only loaded when relevant, install it as a skill that the assistant activates on demand. The exact mechanism depends on the assistant:
+
+#### Claude Code (Anthropic)
+
+```bash
+# User-level skill — available to every project
+mkdir -p ~/.claude/skills
+git clone https://github.com/wsxyy1145/legendary-programmer-mindset-skill.git \
+  ~/.claude/skills/legendary-programmer-mindset
+```
+
+Claude Code auto-discovers any directory under `~/.claude/skills/` whose top level contains a `SKILL.md`. The skill's `description` frontmatter field is what the agent matches against user requests — the description in this repo's `SKILL.md` already lists "high-performance", "production-grade", "elegant algorithm", etc., so the agent will load it on the right prompts.
+
+Verify with:
+
+```bash
+ls ~/.claude/skills/legendary-programmer-mindset/SKILL.md
+# restart Claude Code; ask: "Explain the four-axis protocol"
+```
+
+#### Codebuddy / WorkBuddy
+
+```bash
+# User-level — available across all projects
+mkdir -p ~/.workbuddy/skills
+# Already there if you generated it via the wizard; otherwise:
+git clone https://github.com/wsxyy1145/legendary-programmer-mindset-skill.git \
+  ~/.workbuddy/skills/legendary-programmer-mindset
+```
+
+Codebuddy picks it up on next session start. The skill's frontmatter `description` controls activation. To force-activate for a single prompt, prefix the request with `/skill legendary-programmer-mindset`.
+
+#### Cursor
+
+Cursor (as of writing) does not support external SKILL.md-style skills natively, but you can emulate Option B: drop the `SKILL.md` content into `.cursorrules` at the project root. It is read on every file open in that project.
+
+#### Generic assistants (ChatGPT custom instructions, Aider, Continue, etc.)
+
+These vary. The recipe is the same:
+
+1. Place the `SKILL.md` content where the assistant reads it (custom-instructions box, `.aider.conf.yml`, `.continuerc.json`, etc.).
+2. Add a one-line trigger in the system prompt: *"Before writing non-trivial code, follow the four-axis protocol in [file/url]."*
+3. Pin a version. Skills drift; pin the commit SHA in your config so you know which version the assistant is using.
+
+### Option D — Install via a package manager / marketplace (when available)
+
+If you use an agent runtime that has a marketplace (e.g. an internal company skill registry, or a future Anthropic Skills SDK), the `name` + `description` frontmatter in `SKILL.md` is the package manifest. Point the marketplace at this GitHub URL and it will pick up the `1.0.0` tag.
+
+There is no npm/pip for skills yet. Pin by git SHA.
+
+### Verifying the install
+
+After any of the above, run this smoke test:
+
+> "Write me a function that finds the k-th smallest element in an unsorted array. I want production-grade code."
+
+If the install worked, the assistant will:
+
+1. State the dominant axis (likely **Rigor** — algorithm choice is the bottleneck).
+2. Name the invariant in a comment.
+3. Discuss the complexity (expected linear-time Quickselect vs worst-case O(n²) vs guaranteed O(n) Median-of-Medians).
+4. Refuse to optimize micro-details before the algorithm is correct.
+
+If it just hands you a sorting-then-indexing solution with no axis declaration, the install didn't take. Check the file path the assistant is reading and restart the session.
+
+### Updating
+
+The skill is versioned by git. To update:
+
+```bash
+cd ~/.claude/skills/legendary-programmer-mindset   # or wherever you cloned it
+git pull origin main
+```
+
+There is no auto-update; skills should not silently mutate. Pin to a commit SHA in your config if stability matters more than freshness.
 
 ---
 
