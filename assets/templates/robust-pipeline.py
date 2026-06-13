@@ -7,17 +7,35 @@ Use this when the pipeline must not silently drop or corrupt data: a batch
 ingest, a webhook receiver, a job runner, anything where "the request
 succeeded" must be true *and* "we know what happened if it didn't" must
 also be true.
+
+INVARIANT of this template:
+  process_one() returns Ok iff the side effect succeeded AND the key
+  is marked in the idempotency store. The two operations (effect,
+  mark) are sequenced so a retry will see the same key and dedup.
+
+Test (no pytest needed, copy-paste into a REPL after cd-ing here):
+  >>> from robust_pipeline import process_one, IdempotencyStore
+  >>> s = IdempotencyStore()
+  >>> process_one({"id":"a","timestamp":1,"payload":{"x":1}}, s).is_ok()
+  True
+  >>> "a@1" in s._seen
+  True
+  >>> process_one({"id":"a","timestamp":1,"payload":{"x":1}}, s).value
+  {'dedup': True}
+  >>> process_one({"id":"b"}, s).is_ok()
+  False
 """
 from __future__ import annotations
 import json
 import logging
 import os
+import random
 import signal
 import sys
 import time
-import uuid
-from dataclasses import dataclass, field
-from typing import Any, Callable, Iterable
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from typing import Any, Callable
 
 # ---------- 0. Structured logging. Hamilton: first failure is the only one that matters. ----------
 logging.basicConfig(
@@ -28,19 +46,33 @@ log = logging.getLogger("pipeline")
 
 
 # ---------- 1. Errors as values, not exceptions. Knuth + Hamilton. ----------
+# ABC base + concrete subclasses. Avoids the types.UnionType monkey-patch
+# trap (Python 3.10+ rejects attribute assignment on union types).
+class Result(ABC):
+    @abstractmethod
+    def is_ok(self) -> bool: ...
+    def is_err(self) -> bool: return not self.is_ok()
+    # Knuth: every function has a precondition and postcondition. Both are
+    # `result.is_ok()` must be true. The accessor raises on misuse; the
+    # alternative is silent None propagation, which is Hamilton's nightmare.
+    def value(self) -> Any:
+        assert self.is_ok(), "value() on an Err result"
+        return self._value  # type: ignore[attr-defined]
+    def error(self) -> "Err":
+        assert self.is_err(), "error() on an Ok result"
+        return self  # type: ignore[return-value]
+
 @dataclass(frozen=True)
-class Ok:
-    value: Any
+class Ok(Result):
+    _value: Any
     def is_ok(self) -> bool: return True
 
 @dataclass(frozen=True)
-class Err:
+class Err(Result):
     reason: str
     retriable: bool
     cause: Exception | None = None
     def is_ok(self) -> bool: return False
-
-Result = Ok | Err   # Python 3.10+ union syntax. Use Union[Ok, Err] on older versions.
 
 
 # ---------- 2. Schema validation at the boundary. Hamilton. ----------
@@ -73,54 +105,56 @@ class IdempotencyStore:
         self._seen.add(key)
 
 
-# ---------- 4. Retry with backoff and jitter. Hamilton: recover from transients. ----------
+# ---------- 4. Retry with full jitter. Hamilton: recover from transients. ----------
 def with_retries(fn: Callable[[], Result], *, max_attempts: int = 5) -> Result:
-    delay = 0.1
+    """Full-jitter exponential backoff. 'Full jitter' = sleep is uniform in
+    [0, exp_backoff]. Bellard: 4 lines, no clever RNG."""
+    base = 0.1
+    cap = 5.0
     for attempt in range(1, max_attempts + 1):
         result = fn()
         if result.is_ok():
             return result
         assert isinstance(result, Err)
-        if not result.retriable:
+        if not result.retriable or attempt == max_attempts:
             return result
-        if attempt == max_attempts:
-            return result
-        # Full jitter: randomized backoff to avoid retry storms.
-        sleep_for = delay * (2 ** (attempt - 1))
-        sleep_for *= 0.5 + 0.5 * (hash(time.time_ns()) % 1000) / 1000.0
-        log.warning(json.dumps({"event":"retry","attempt":attempt,"sleep":sleep_for,"reason":result.reason}))
-        time.sleep(min(sleep_for, 5.0))
-    return Err("exhausted_retries", retriable=False)
+        # exponential ceiling, then random in [0, ceiling]
+        ceiling = min(cap, base * (2 ** (attempt - 1)))
+        sleep_for = random.uniform(0, ceiling)
+        log.warning(json.dumps({
+            "event": "retry", "attempt": attempt, "sleep": round(sleep_for, 3),
+            "reason": result.reason,
+        }))
+        time.sleep(sleep_for)
+    return Err("exhausted_retries", retriable=False)  # belt-and-braces; loop returns first
 
 
 # ---------- 5. The pipeline. One job, clearly named, with an invariant in the docstring. ----------
 def process_one(raw: dict, store: IdempotencyStore) -> Result:
-    """INVARIANT: returns Ok iff the side effect (write to sink) succeeded.
-    Side effects are exactly-once per id; retries are safe due to the idempotency store.
+    """INVARIANT: returns Ok iff the side effect (write to sink) succeeded
+    AND the key is marked in the store. The mark happens only after a
+    successful effect — this is what makes retries safe.
     """
     parsed = validate_record(raw)
-    if not parsed.is_ok():
+    if not parsed.is_err() and not parsed.is_ok():  # unreachable; type narrowing aid
+        return Err("unreachable", retriable=False)
+    if parsed.is_err():
         return parsed
-    record = parsed.value
+    record = parsed.value()
     key = f"{record['id']}@{record['timestamp']}"
     if store.already_seen(key):
-        log.info(json.dumps({"event":"dedup","key":key}))
+        log.info(json.dumps({"event": "dedup", "key": key}))
         return Ok({"dedup": True})
-    # The actual work. In production, replace with your sink call.
-    return with_retries(lambda: _do_side_effect(record), max_attempts=5).also(lambda _: store.mark_seen(key))
+    # The actual work, with retries. Mark *only after* the result is Ok.
+    result = with_retries(lambda: _do_side_effect(record), max_attempts=5)
+    if result.is_ok():
+        store.mark_seen(key)
+    return result
 
 
 def _do_side_effect(record: dict) -> Result:
     # Replace this with the real sink call. The point is the structure.
     return Ok({"written": record["id"]})
-
-
-# Tiny Result helper so we can chain without a full monad library. Bellard: no framework.
-def _also(self: Result, fn: Callable[[Any], None]) -> Result:
-    if self.is_ok():
-        fn(self.value)
-    return self
-Result.also = _also   # type: ignore[attr-defined]
 
 
 # ---------- 6. Driver. Reads NDJSON from stdin, one record per line, logs each. ----------
@@ -129,7 +163,7 @@ def main() -> int:
     def stop_handler(_signum, _frame):
         nonlocal stop
         stop = True
-        log.warning(json.dumps({"event":"signal_received"}))
+        log.warning(json.dumps({"event": "signal_received"}))
     signal.signal(signal.SIGTERM, stop_handler)
     signal.signal(signal.SIGINT, stop_handler)
 
@@ -144,7 +178,7 @@ def main() -> int:
         try:
             raw = json.loads(line)
         except json.JSONDecodeError as e:
-            log.error(json.dumps({"event":"bad_json","error":str(e)}))
+            log.error(json.dumps({"event": "bad_json", "error": str(e)}))
             n_err += 1
             continue
         result = process_one(raw, store)
@@ -152,9 +186,9 @@ def main() -> int:
             n_ok += 1
         else:
             assert isinstance(result, Err)
-            log.error(json.dumps({"event":"record_failed","reason":result.reason}))
+            log.error(json.dumps({"event": "record_failed", "reason": result.reason}))
             n_err += 1
-    log.info(json.dumps({"event":"done","ok":n_ok,"err":n_err}))
+    log.info(json.dumps({"event": "done", "ok": n_ok, "err": n_err}))
     return 0 if n_err == 0 else 2
 
 

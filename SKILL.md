@@ -1,7 +1,6 @@
 ---
 name: legendary-programmer-mindset
 description: This skill should be used when writing, reviewing, or refactoring code that demands the simultaneous fusion of four legendary mindsets: Carmack-level performance engineering, Knuth-level algorithmic rigor, Bellard-level minimalist creative hacking, and Hamilton-level mission-critical reliability. Activate it for any non-trivial programming task — algorithm design, system architecture, performance optimization, resource-constrained implementation, fault-tolerant code, or full-stack prototype — where the goal is academic-correct AND production-fast AND resource-lean AND failure-proof output. Triggers on phrases like "high-performance", "optimize this", "production-grade", "mission-critical", "elegant algorithm", "minimal implementation", "hacker spirit", or implicit asks where the user clearly wants world-class engineering rather than just-functional code.
-agent_created: true
 ---
 
 # Legendary Programmer Mindset
@@ -138,15 +137,13 @@ The output is not "code that compiles." It is **code that survives a hostile env
 
 ### assets/templates/
 
-- **`assets/templates/perf-critical-c.c`** — Carmack-dominant skeleton. Struct-of-Arrays, cache-line aligned, no `malloc` on hot path, predictable branches, invariant in the comment, assembly sanity check. ~120 lines.
-- **`assets/templates/minimal-server.py`** — Bellard-dominant skeleton. Zero dependencies, one file, fail-soft, structured logging, graceful shutdown, ~90 lines.
-- **`assets/templates/robust-pipeline.py`** — Hamilton-dominant skeleton. Schema validation at boundary, errors as values, idempotency store, retry-with-jitter, structured logs. ~160 lines.
+- **`assets/templates/perf-critical-c.c`** — Carmack-dominant skeleton. Struct-of-Arrays, cache-line aligned, no `malloc` on hot path, predictable branches, invariant in the comment, assembly sanity check. ~140 lines.
+- **`assets/templates/minimal-server.py`** — Bellard-dominant skeleton. Zero dependencies, one file, fail-soft, structured logging, graceful shutdown. ~110 lines.
+- **`assets/templates/robust-pipeline.py`** — Hamilton-dominant skeleton. ABC-typed `Result` (no `types.UnionType` monkey-patches), schema validation at boundary, idempotency store, full-jitter retry. ~200 lines.
 
 Use these as **starting skeletons**, not copy-paste crutches. The dominant axis should reshape them. If the dominant axis is Reliability, start from `robust-pipeline.py` and *delete* what your problem doesn't need. If the dominant axis is Performance, start from `perf-critical-c.c` and add the validation Hamilton requires.
 
-### scripts/
-
-- Reserved for the project's own helper scripts. The skill itself does not ship scripts.
+Each template's docstring contains a copy-pasteable **Test** block that exercises the invariant without a test framework. Use it as the first thing to run when you adapt the template — the test passes when the invariant holds.
 
 ---
 

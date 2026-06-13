@@ -4,8 +4,24 @@ Dominant axis: MINIMALISM.
 Constraints:    Reliability (fail-soft), Rigor (the protocol is correct), Performance (good enough).
 
 The whole thing should fit in your head. No frameworks. No dependencies
-beyond the standard library. One file. ~150 lines. The user can `python3
-minimal-server.py` and have a working HTTP echo server.
+beyond the standard library. One file. ~90 lines. The user can
+`python3 minimal-server.py` and have a working HTTP echo server.
+
+INVARIANT of this template:
+  Every request returns 200 for "/" with body "ok\\n", or 404 for
+  any other path. There is no request state, so the server is
+  crash-equivalent to a fresh process for every request.
+
+Test (after running `python3 minimal-server.py` in one shell):
+  $ curl -i http://127.0.0.1:8080/
+  HTTP/1.0 200 OK
+  Content-Type: text/plain; charset=utf-8
+  Content-Length: 3
+
+  ok
+
+  $ curl -i http://127.0.0.1:8080/nope
+  HTTP/1.0 404 Not Found
 """
 from __future__ import annotations
 import http.server

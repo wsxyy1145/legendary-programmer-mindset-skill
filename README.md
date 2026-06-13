@@ -325,7 +325,7 @@ Each template is a runnable starting point shaped by its dominant axis. They are
 ### `minimal-server.py` — Bellard-dominant
 
 - Zero dependencies beyond the Python standard library
-- One file, ~90 lines
+- One file, ~110 lines
 - Structured logging (JSON-shaped, with timestamp)
 - Graceful shutdown on SIGTERM / SIGINT — no SIGKILL required
 - Bounded resource use (one thread per request, daemon threads)

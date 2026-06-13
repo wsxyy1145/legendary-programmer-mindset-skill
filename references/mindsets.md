@@ -1,6 +1,6 @@
 # The Four Minds — Deep Distillation
 
-A reference companion to `SKILL.md`. For each master, this file gives the **concrete, actionable coding heuristics** an AI assistant can apply, plus the iconic moments that prove the philosophy. The skeleton in `SKILL.md` is the 4-axis framing; this file is the 70 heuristics the assistant should be able to recite before shipping code.
+A reference companion to `SKILL.md`. For each master, this file gives the **concrete, actionable coding heuristics** an AI assistant can apply, plus the iconic moments that prove the philosophy. The skeleton in `SKILL.md` is the 4-axis framing; this file is the 28 heuristics (4 masters × 7 each) the assistant should be able to recite before shipping code.
 
 ---
 

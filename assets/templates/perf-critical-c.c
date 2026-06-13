@@ -13,6 +13,17 @@
  *
  * Build:    gcc -O3 -march=native -fno-strict-aliasing -o perf perf-critical-c.c
  * Inspect:  objdump -d --no-show-raw-insn perf | less
+ *
+ * INVARIANT of this template:
+ *   After each call to integrate_euler(s, dt), s->x[i] is finite for all i
+ *   in [0, n). The debug-build assert enforces this; the release build
+ *   relies on the property. Break the invariant and the simulation is wrong.
+ *
+ * Test (after build):
+ *   $ ./perf        # exits 0 on success
+ *   $ echo $?       # -> 0
+ *   $ ./perf && echo OK
+ *   OK
  */
 
 #include <stdint.h>
